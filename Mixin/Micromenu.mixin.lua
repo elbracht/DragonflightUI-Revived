@@ -94,6 +94,33 @@ function DragonflightUIMicroMenuMixin:OnLoad()
 
     local talentAlert = _G['TalentMicroButtonAlert']
     if talentAlert then talentAlert:SetPoint('BOTTOM', _G['TalentMicroButton'], 'TOP', 0, -8 + 16); end
+
+    -- MicroMenuContainer owns the buttons as children and applies its own
+    -- Blizzard layout (Layout / OnShow / OnUpdate).  Every such pass
+    -- stomps the points we set in UpdateLayout.  Re-apply ours after each
+    -- container layout pass so our chain always wins.
+    local function reapplyLayout()
+        if self and self.UpdateLayout then
+            self:UpdateLayout(true)
+        end
+    end
+
+    if MicroMenuContainer then
+        if type(MicroMenuContainer.Layout) == 'function' then
+            hooksecurefunc(MicroMenuContainer, 'Layout', reapplyLayout)
+        end
+        MicroMenuContainer:HookScript('OnShow', function()
+            C_Timer.After(0, reapplyLayout)
+        end)
+    end
+
+    -- Belt-and-suspenders: also re-apply after every micro-button click in
+    -- case the container layout is triggered from a path we did not hook.
+    for _, btn in ipairs(self.MicroButtons) do
+        btn:HookScript('OnClick', function()
+            C_Timer.After(0, reapplyLayout)
+        end)
+    end
 end
 
 function DragonflightUIMicroMenuMixin:OnUpdateMicroButtonsParent(parent)
@@ -171,7 +198,7 @@ function DragonflightUIMicroMenuMixin:UpdateLayout(force)
             local v = self.MicroButtons[k]
             v:ClearAllPoints()
             if not self.LastChainButton then
-                v:SetPoint('TOPRIGHT', self, 'TOPRIGHT', 0, 0)
+                v:SetPoint('TOPRIGHT', self, 'TOPRIGHT', -2, 0)
             else
                 v:SetPoint('TOPRIGHT', self.LastChainButton, 'TOPLEFT', 3, 0)
             end
@@ -244,15 +271,18 @@ function DragonflightUIMicroMenuMixin:Update()
     -- box that has nothing to do with the buttons: the extra width and
     -- height showed up as dead space, and screen clamping stopped at the
     -- box edge rather than the visible menu. Track the container's size.
-    if container then
-        local w, h = container:GetSize()
-        if w and w > 1 and h and h > 1 then self:SetSize(w, h) end
-
-        -- if not self.FirstMoved then
-        --     self.FirstMoved = true;
-        --     self:UpdateTBCPosition()
-        -- end
-    else
+    do
+        local numVisible = 0
+        for k = 1, #self.MicroButtons do
+            if self.MicroButtons[k]:IsShown() then numVisible = numVisible + 1 end
+        end
+        if numVisible > 0 then
+            local sizeX, sizeY = self.MicroButtons[1]:GetSize()
+            self:SetSize((sizeX - 3) * numVisible + 3, sizeY + 2)
+        elseif container then
+            local w, h = container:GetSize()
+            if w and w > 1 and h and h > 1 then self:SetSize(w, h) end
+        end
     end
 
     if self.UpdateStateHandler then self:UpdateStateHandler(state) end
