@@ -55,7 +55,7 @@ function DragonflightUIEditModeFrameMixin:SetupFrame()
 
     self:SetFrameLevel(69)
     self:SetFrameStrata('HIGH')
-    local windowH = 250 - 35 + 20
+    local windowH = 250 - 35 + 45
     local windowHAdv = 450
     self:SetHeight(windowH);
 
