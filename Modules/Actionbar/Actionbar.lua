@@ -631,7 +631,7 @@ local defaults = {
             -- era-1159: the round backpack art carries ~6px transparent
             -- padding inside its square button; nudge right so the VISIBLE
             -- edge lines up with the micro menu's right edge below it.
-            x = 6,
+            x = 0,
             y = 50,
             expanded = true,
             hideArrow = false,
@@ -3067,6 +3067,11 @@ function Module:AddEditMode()
         moduleRef = self
     });
 
+    DFBagBar.DFEditModeSelection.UpdateLabelVisibility = function(self)
+        if self.getLabelText then self.Label:SetText(self.getLabelText()); end
+        self.Label:Show()
+    end
+
     -- if DF.API.Version.IsTBC then
     --     hooksecurefunc(BagsBar, 'ApplySystemAnchor', function()
     --         -- print('BagsBar: ApplySystemAnchor')
@@ -4039,8 +4044,10 @@ end
 function Module.AnchorBagSlots()
     if not (MainMenuBarBackpackButton and _G['CharacterBag0Slot']) then return end
 
+    local arrowGap = Module.BagHideArrow and 0 or -12
+
     _G['CharacterBag0Slot']:ClearAllPoints()
-    _G['CharacterBag0Slot']:SetPoint('RIGHT', MainMenuBarBackpackButton, 'LEFT', -12, 0)
+    _G['CharacterBag0Slot']:SetPoint('RIGHT', MainMenuBarBackpackButton, 'LEFT', arrowGap, 0)
 
     for i = 1, 3 do
         local slot = _G['CharacterBag' .. i .. 'Slot']
@@ -4056,7 +4063,7 @@ function Module.AnchorBagSlots()
     -- something dropped into the middle of them.
     if not DF.Cata and KeyRingButton and _G['CharacterBag3Slot'] then
         KeyRingButton:ClearAllPoints()
-        KeyRingButton:SetPoint('RIGHT', _G['CharacterBag3Slot'], 'LEFT', 0, 0)
+        KeyRingButton:SetPoint('RIGHT', _G['CharacterBag3Slot'], 'LEFT', -6, 0)
     end
 end
 
@@ -4214,6 +4221,7 @@ function Module.UpdateBagState(state)
     end
 
     local toggle = Module.FrameBagToggle
+    Module.BagHideArrow = state.hideArrow
     if state.hideArrow then
         toggle:Hide()
         CharacterBag0Slot:SetPoint('RIGHT', MainMenuBarBackpackButton, 'LEFT', 0, 0)
@@ -4223,6 +4231,22 @@ function Module.UpdateBagState(state)
     end
 
     Module.BagBarExpandToggled(state.expanded)
+    Module.AnchorBagSlots()
+
+    -- Size the frame to match the actual visible buttons.
+    do
+        local backpackW = MainMenuBarBackpackButton:GetWidth() * MainMenuBarBackpackButton:GetScale()
+        local toggleGap = state.hideArrow and 0 or 12
+        local bagW = 30 * state.scale
+        local numBags = 0
+        for i = 0, 3 do
+            if _G['CharacterBag' .. i .. 'Slot']:IsShown() then numBags = numBags + 1 end
+        end
+        local keyringVisible = (not DF.Cata) and KeyRingButton and KeyRingButton:IsShown()
+        local keyringW = keyringVisible and (30 * KeyRingButton:GetScale()) or 0
+        local keyringGap = keyringVisible and 6 or 0
+        f:SetWidth(backpackW + toggleGap + numBags * bagW + keyringGap + keyringW)
+    end
 
     if state.overrideBagAnchor and ContainerFrame1:IsVisible() then UpdateContainerFrameAnchors() end
 
